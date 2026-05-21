@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Control Cortes - Supervisor</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-100 p-4">
+    <div class="max-w-5xl mx-auto bg-white rounded-xl shadow-lg p-6">
+        <h1 class="text-center text-blue-800 text-2xl font-bold uppercase mb-2">CONTROL DE CORTES - SUPERVISOR</h1>
+        <p class="text-center text-gray-600 font-semibold mb-6">Aeropuerto - Sistema ASTRI | DOLLY</p>
+
+        <div class="overflow-x-auto rounded-lg border">
+            <table class="w-full border-collapse text-sm md:text-base">
+                <thead>
+                    <tr class="bg-blue-800 text-white">
+                        <th class="border p-2 md:p-3 text-left">N° CORTE</th>
+                        <th class="border p-2 md:p-3 text-left">NOMBRE Y APELLIDO</th>
+                        <th class="border p-2 md:p-3 text-left">LEGAJO</th>
+                        <th class="border p-2 md:p-3 text-left">HORARIO</th>
+                        <th class="border p-2 md:p-3 text-left">ESTADO</th>
+                        <th class="border p-2 md:p-3 text-left">HORA INICIO</th>
+                        <th class="border p-2 md:p-3 text-left">HORA FIN</th>
+                        <th class="border p-2 md:p-3 text-left">TIEMPO RESTANTE</th>
+                    </tr>
+                </thead>
+                <tbody id="cuerpoTabla">
+                    <tr>
+                        <td colspan="8" class="text-center text-gray-600 py-4">Cargando datos...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <p class="text-right text-sm text-gray-500 mt-4">Última actualización: <span id="horaActual"></span></p>
+    </div>
+
+    <script>
+        // ✅ MISMO ENLACE PARA QUE SE CONECTEN ENTRE SÍ
+        const URL = "https://api.npoint.io/36221a01696e0b75bb65";
+
+        // LEER DATOS DEL SERVIDOR
+        async function leerDatos() {
+            try {
+                let respuesta = await fetch(URL + "?t=" + Date.now());
+                if (!respuesta.ok) throw new Error("Sin conexión");
+                return await respuesta.json();
+            } catch (error) {
+                console.log("Error: ", error);
+                return null;
+            }
+        }
+
+        // ACTUALIZAR LA TABLA CADA SEGUNDO
+        async function actualizarTabla() {
+            let datos = await leerDatos();
+            let cuerpo = document.getElementById("cuerpoTabla");
+            cuerpo.innerHTML = "";
+
+            // SI NO HAY DATOS
+            if (!datos || !datos.cortes || datos.cortes.length === 0) {
+                cuerpo.innerHTML = `<tr><td colspan="8" class="text-center text-gray-600 py-4">Esperando información...</td></tr>`;
+                return;
+            }
+
+            // ARMAR CADA FILA
+            datos.cortes.forEach(corte => {
+                let estadoTexto, claseColor;
+
+                if (corte.estado === "pendiente") {
+                    estadoTexto = "⏳ PENDIENTE";
+                    claseColor = "bg-gray-100 text-gray-800";
+                } else if (corte.estado === "activo") {
+                    estadoTexto = "🟢 EN CURSO";
+                    claseColor = "bg-yellow-100 text-yellow-800 font-bold";
+                } else if (corte.estado === "finalizado") {
+                    estadoTexto = "✅ FINALIZADO";
+                    claseColor = "bg-green-100 text-green-800";
+                }
+
+                // TIEMPO FORMATEADO
+                let horas = Math.floor(corte.tiempo / 3600).toString().padStart(2, "0");
+                let minutos = Math.floor((corte.tiempo % 3600) / 60).toString().padStart(2, "0");
+                let segundos = (corte.tiempo % 60).toString().padStart(2, "0");
+                let tiempoMostrar = corte.estado === "finalizado" ? "---" : `${horas}:${minutos}:${segundos}`;
+
+                // FILA COMPLETA
+                let fila = `
+                <tr class="${claseColor}">
+                    <td class="border p-2 md:p-3">${corte.id}</td>
+                    <td class="border p-2 md:p-3 font-semibold">${corte.nombre}</td>
+                    <td class="border p-2 md:p-3">${corte.legajo}</td>
+                    <td class="border p-2 md:p-3">${corte.horario}</td>
+                    <td class="border p-2 md:p-3">${estadoTexto}</td>
+                    <td class="border p-2 md:p-3">${corte.inicio || "---"}</td>
+                    <td class="border p-2 md:p-3">${corte.fin || "---"}</td>
+                    <td class="border p-2 md:p-3 font-mono">${tiempoMostrar}</td>
+                </tr>
+                `;
+
+                cuerpo.innerHTML += fila;
+            });
+
+            // ACTUALIZAR HORA DE REFRESCO
+            document.getElementById("horaActual").textContent = new Date().toLocaleTimeString("es-AR");
+        }
+
+        // EJECUTAR AL INICIAR Y CADA SEGUNDO
+        actualizarTabla();
+        setInterval(actualizarTabla, 1000);
+    </script>
+</body>
+</html>

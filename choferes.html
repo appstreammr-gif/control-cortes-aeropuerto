@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Control Cortes - Choferes</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+</head>
+<body class="bg-slate-100 p-4">
+    <div class="max-w-3xl mx-auto bg-white rounded-xl shadow-lg p-6">
+        <h1 class="text-center text-blue-800 text-2xl font-bold uppercase mb-2">Control Cortes Horario</h1>
+        <p class="text-center text-gray-600 font-semibold mb-6">Aeropuerto - ASTRI | DOLLY</p>
+
+        <div class="bg-blue-50 border-l-4 border-blue-700 p-3 mb-6 rounded">
+            <p class="text-sm"><strong>Regla:</strong> Uno por vez, orden secuencial, 60min duración</p>
+        </div>
+
+        <div id="listaCortes" class="space-y-4 mb-6"></div>
+        <div id="reloj" class="text-center bg-blue-50 py-4 rounded-lg text-xl font-bold text-blue-800">⏳ 00:00:00</div>
+
+        <div id="btnCierre" class="mt-6 text-center hidden">
+            <button class="bg-green-600 text-white px-6 py-3 rounded-lg font-bold" onclick="abrirModal()">✅ FINALIZAR GUARDIA</button>
+        </div>
+    </div>
+
+    <!-- MODAL -->
+    <div id="modal" class="fixed inset-0 bg-black/70 flex items-center justify-center z-50 hidden p-4">
+        <div class="bg-white rounded-xl max-w-2xl w-full p-6">
+            <h2 class="text-center text-xl font-bold text-blue-800 mb-4">📋 Informe Final</h2>
+            <div class="grid md:grid-cols-2 gap-4 mb-4">
+                <div><label class="text-sm font-semibold">Escaleras:</label><input type="number" min="0" id="esc" class="w-full border p-2 rounded" value="0"></div>
+                <div><label class="text-sm font-semibold">Aspiradoras:</label><input type="number" min="0" id="asp" class="w-full border p-2 rounded" value="0"></div>
+                <div><label class="text-sm font-semibold">Móviles:</label><select id="mov" class="w-full border p-2 rounded"><option>1</option><option>2</option><option>3</option><option selected>4</option></select></div>
+                <div><label class="text-sm font-semibold">Combustible:</label><select id="comb" class="w-full border p-2 rounded"><option value="no">NO</option><option value="si">SÍ</option></select></div>
+            </div>
+
+            <div class="mb-4">
+                <p class="text-sm font-semibold">Unidades:</p>
+                <label class="inline-flex items-center gap-1 mx-1"><input type="checkbox" value="CU">CU</label>
+                <label class="inline-flex items-center gap-1 mx-1"><input type="checkbox" value="CB">CB</label>
+                <label class="inline-flex items-center gap-1 mx-1"><input type="checkbox" value="CT">CT</label>
+                <label class="inline-flex items-center gap-1 mx-1"><input type="checkbox" value="Berlingo">Berlingo</label>
+            </div>
+
+            <div class="mb-4">
+                <label class="text-sm font-semibold">Estado:</label>
+                <select id="estado" class="w-full border p-2 rounded"><option>Sin Novedad</option><option selected>Normal</option><option>Con Alerta</option></select>
+            </div>
+
+            <div class="mb-4">
+                <label class="text-sm font-semibold">Comentarios:</label>
+                <textarea id="coment" class="w-full border p-2 rounded h-16" placeholder="Observaciones..."></textarea>
+            </div>
+
+            <div class="mb-4">
+                <label class="text-sm font-semibold">Demoras:</label>
+                <select id="tipoDem" onchange="mostrarDem()" class="w-full border p-2 rounded"><option selected>SIN DEMORAS</option><option>CON DEMORAS</option></select>
+                <div id="campoDem" class="hidden grid grid-cols-2 gap-2 mt-2">
+                    <input type="number" min="1" id="cantDem" class="border p-2 rounded" placeholder="Cant">
+                    <input type="number" min="1" id="minDem" class="border p-2 rounded" placeholder="Min">
+                </div>
+            </div>
+
+            <div class="flex gap-2 justify-center">
+                <button class="bg-gray-500 text-white px-4 py-2 rounded" onclick="cerrarModal()">Cerrar</button>
+                <button class="bg-green-600 text-white px-4 py-2 rounded font-bold" onclick="generar()">📸 Enviar WhatsApp</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- IMAGEN -->
+    <div id="vistaImg" class="fixed -left-[9999px] w-[800px] bg-white p-6">
+        <div class="relative border-2 border-gray-300 rounded-lg p-4">
+            <div class="absolute inset-0 flex items-center justify-center text-gray-200 text-6xl font-bold rotate-[-25deg] pointer-events-none">ASTRI | DOLLY</div>
+            <div class="relative z-10">
+                <h2 class="text-center text-xl font-bold border-b-2 border-blue-700 pb-2 mb-3">INFORME FINAL - AEROPUERTO</h2>
+                <p class="text-center text-sm mb-3">Fecha: <span id="fInf"></span></p>
+                <h3 class="font-bold text-blue-800 mb-1">📋 CORTES</h3><div id="cInf" class="text-sm mb-3"></div>
+                <h3 class="font-bold text-blue-800 mb-1">🧰 RECURSOS</h3><div id="rInf" class="text-sm mb-3"></div>
+                <h3 class="font-bold text-blue-800 mb-1">⚠️ OBSERVACIONES</h3><div id="eInf" class="text-sm"></div>
+                <p class="text-center text-xs font-bold mt-6 border-t pt-2">SISTEMA ASTRI | DOLLY</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const URL = "https://api.npoint.io/36221a01696e0b75bb65";
+        let datos = {cortes:[]}, relojInt;
+
+        async function guardar(){try{await fetch(URL,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(datos)})}catch(e){localStorage.setItem("datos",JSON.stringify(datos))}}
+        async function cargar(){try{let r=await fetch(URL+"?t="+Date.now());if(r.ok)datos=await r.json();else{let g=localStorage.getItem("datos");if(g)datos=JSON.parse(g)}}catch(e){let g=localStorage.getItem("datos");if(g)datos=JSON.parse(g)}actualizar();reloj();verificarFin()}
+
+        window.iniciar=function(id){
+            let c=datos.cortes.find(x=>x.id==id);
+            if(!c||c.estado!="pendiente"||!c.habilitado)return;
+            c.estado="activo";c.inicio=new Date().toLocaleString("es-AR");
+            guardar();actualizar();reloj();
+        }
+
+        function reloj(){
+            if(relojInt)clearInterval(relojInt);
+            let c=datos.cortes.find(x=>x.estado=="activo");if(!c)return;
+            relojInt=setInterval(()=>{
+                c.tiempo--;
+                if(c.tiempo<=0){
+                    c.estado="finalizado";c.fin=new Date().toLocaleString("es-AR");
+                    let i=datos.cortes.findIndex(x=>x.id==c.id);
+                    if(i<datos.cortes.length-1)datos.cortes[i+1].habilitado=true;
+                    clearInterval(relojInt);guardar();actualizar();verificarFin()
+                }
+                guardar();actualizar()
+            },1000)
+        }
+
+        function actualizar(){
+            let l=document.getElementById("listaCortes");l.innerHTML="";
+            datos.cortes.forEach(c=>{
+                let cl="",txt="INICIAR",d=false;
+                if(c.estado=="pendiente"){cl=c.habilitado?"border-blue-600 bg-blue-50":"border-gray-300";d=!c.habilitado}
+                if(c.estado=="activo"){cl="border-yellow-500 bg-yellow-50";txt="EN CURSO";d=true}
+                if(c.estado=="finalizado"){cl="border-green-600 bg-green-50";txt="FINALIZADO";d=true}
+                l.innerHTML+=`<div class="border-2 rounded-lg p-3 flex justify-between items-center ${cl}"><div><p class="font-bold">${c.id}. ${c.nombre}</p><p class="text-xs">Leg: ${c.legajo} | ${c.horario}</p></div><button class="px-3 py-1 rounded font-bold ${d?'bg-gray-400':'bg-blue-700 text-white'}" onclick="iniciar(${c.id})" ${d?'disabled':''}>${txt}</button></div>`
+            })
+            let ac=datos.cortes.find(x=>x.estado=="activo");
+            let h="00",m="00",s="00";
+            if(ac){h=Math.floor(ac.tiempo/3600).toString().padStart(2,"0");m=Math.floor((ac.tiempo%3600)/60).toString().padStart(2,"0");s=(ac.tiempo%60).toString().padStart(2,"0")}
+            document.getElementById("reloj").textContent=`⏳ ${h}:${m}:${s}`
+        }
+
+        function verificarFin(){document.getElementById("btnCierre").classList.toggle("hidden",!datos.cortes.every(x=>x.estado=="finalizado"))}
+        function abrirModal(){document.getElementById("modal").classList.remove("hidden")}
+        function cerrarModal(){document.getElementById("modal").classList.add("hidden");document.getElementById("campoDem").classList.add("hidden")}
+        function mostrarDem(){document.getElementById("campoDem").classList.toggle("hidden",document.getElementById("tipoDem").value=="SIN DEMORAS")}
+
+        async function generar(){
+            let esc=document.getElementById("esc").value,asp=document.getElementById("asp").value,mov=document.getElementById("mov").value,comb=document.getElementById("comb").value=="si"?"✅ SÍ":"❌ NO";
+            let un=[...document.querySelectorAll('#modal input:checked')].map(e=>e.value).join(" | ")||"Ninguna";
+            let est=document.getElementById("estado").value,com=document.getElementById("coment").value||"Sin comentarios";
+            let tdem=document.getElementById("tipoDem").value,cd=document.getElementById("cantDem")?.value||0,md=document.getElementById("minDem")?.value||0;
+            let txtd=tdem=="SIN DEMORAS"?"✅ SIN DEMORAS":`⚠️ ${cd} demoras - ${md} min`;
+
+            document.getElementById("fInf").textContent=new Date().toLocaleString("es-AR");
+            document.getElementById("cInf").innerHTML=datos.cortes.map(c=>`🔹 CORTE ${c.id}: ${c.nombre} | ${c.inicio||"---"} - ${c.fin||"---"}`).join("<br>");
+            document.getElementById("rInf").innerHTML=`• Escaleras: ${esc}<br>• Aspiradoras: ${asp}<br>• Móviles: ${mov}<br>• Combustible: ${comb}<br>• Unidades: ${un}`;
+            document.getElementById("eInf").innerHTML=`Estado: <strong>${est}</strong><br>${com}<br>${txtd}`;
+
+            html2canvas(document.getElementById("vistaImg"),{scale:2,useCORS:true}).then(c=>{
+                let m=`INFORME GUARDIA%0AFecha: ${new Date().toLocaleString("es-AR")}%0A%0A*CORTES*%0A${datos.cortes.map(c=>`N°${c.id}: ${c.nombre} | ${c.inicio||"---"} - ${c.fin||"---"}`).join("%0A")}%0A%0A*RECURSOS*%0AEsc: ${esc} | Asp: ${asp} | Mov: ${mov} | Comb: ${comb=="✅ SÍ"?"SÍ":"NO"}%0AUnid: ${un}%0A%0A*ESTADO: ${est}*%0ACom: ${com}%0A${txtd}`;
+                window.open(`https://wa.me/?text=${encodeURIComponent(m)}`,"_blank");
+                alert("✅ Enviado");cerrarModal()
+            })
+        }
+
+        window.onload=cargar;
+    </script>
+</body>
+</html>
